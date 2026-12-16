@@ -1,0 +1,6 @@
+{
+  "name": "VoxCraft Studio",
+  "description": "Estudio de emulación de voz propia con análisis acústico de muestras, acentos latinoamericanos personalizables y dirección emocional por etiquetas [tono].",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

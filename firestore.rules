@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBaseVoice(v) {
+      return v in ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
+    }
+
+    function isValidAccent(a) {
+      return a in ['neutro', 'mexico', 'colombia', 'argentina'];
+    }
+
+    // --- Entity Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceProfile(data) {
+      return data.keys().hasAll([
+          'userId',
+          'name',
+          'baseVoice',
+          'voiceDesignPrompt',
+          'acousticSummary',
+          'pitchDescriptor',
+          'paceDescriptor',
+          'timbreDescriptor',
+          'energyDescriptor',
+          'defaultAccent',
+          'accentNotes',
+          'sampleCount',
+          'sampleDurationSec',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'name',
+          'baseVoice',
+          'voiceDesignPrompt',
+          'acousticSummary',
+          'pitchDescriptor',
+          'paceDescriptor',
+          'timbreDescriptor',
+          'energyDescriptor',
+          'defaultAccent',
+          'accentNotes',
+          'sampleCount',
+          'sampleDurationSec',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.baseVoice is string && isValidBaseVoice(data.baseVoice)
+        && data.voiceDesignPrompt is string && data.voiceDesignPrompt.size() >= 1 && data.voiceDesignPrompt.size() <= 1200
+        && data.acousticSummary is string && data.acousticSummary.size() >= 1 && data.acousticSummary.size() <= 600
+        && data.pitchDescriptor is string && data.pitchDescriptor.size() >= 1 && data.pitchDescriptor.size() <= 80
+        && data.paceDescriptor is string && data.paceDescriptor.size() >= 1 && data.paceDescriptor.size() <= 80
+        && data.timbreDescriptor is string && data.timbreDescriptor.size() >= 1 && data.timbreDescriptor.size() <= 120
+        && data.energyDescriptor is string && data.energyDescriptor.size() >= 1 && data.energyDescriptor.size() <= 80
+        && data.defaultAccent is string && isValidAccent(data.defaultAccent)
+        && data.accentNotes is string && data.accentNotes.size() <= 240
+        && data.sampleCount is number && data.sampleCount >= 1 && data.sampleCount <= 10
+        && data.sampleDurationSec is number && data.sampleDurationSec >= 0 && data.sampleDurationSec <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTagsList(tags) {
+      return tags is list
+        && tags.size() <= 15
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 40));
+    }
+
+    function isValidVoiceGeneration(data) {
+      return data.keys().hasAll([
+          'userId',
+          'profileId',
+          'profileName',
+          'accent',
+          'accentNotes',
+          'scriptText',
+          'tagsUsed',
+          'segmentCount',
+          'durationSec',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'profileId',
+          'profileName',
+          'accent',
+          'accentNotes',
+          'scriptText',
+          'tagsUsed',
+          'segmentCount',
+          'durationSec',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.profileId)
+        && data.profileName is string && data.profileName.size() >= 1 && data.profileName.size() <= 80
+        && data.accent is string && isValidAccent(data.accent)
+        && data.accentNotes is string && data.accentNotes.size() <= 240
+        && data.scriptText is string && data.scriptText.size() >= 1 && data.scriptText.size() <= 3000
+        && isValidTagsList(data.tagsUsed)
+        && data.segmentCount is number && data.segmentCount >= 1 && data.segmentCount <= 50
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII Isolated to Owner) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- Subcollection: /users/{userId}/voiceProfiles/{profileId} ---
+      match /voiceProfiles/{profileId} {
+        allow get: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidVoiceProfile(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && isValidVoiceProfile(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().sampleCount == existing().sampleCount
+          && incoming().sampleDurationSec == existing().sampleDurationSec
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'baseVoice',
+            'voiceDesignPrompt',
+            'acousticSummary',
+            'pitchDescriptor',
+            'paceDescriptor',
+            'timbreDescriptor',
+            'energyDescriptor',
+            'defaultAccent',
+            'accentNotes',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(profileId)
+          && existing().userId == request.auth.uid;
+      }
+
+      // --- Subcollection: /users/{userId}/generations/{generationId} ---
+      match /generations/{generationId} {
+        allow get: if isValidId(userId) && isValidId(generationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(generationId)
+          && isValidVoiceGeneration(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/users/$(userId)/voiceProfiles/$(incoming().profileId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(generationId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Display name from Google Auth."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 254,
+          "format": "email",
+          "description": "Private email address from Google Auth."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Profile avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest account update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "photoURL",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoiceProfile": {
+      "title": "VoiceProfile",
+      "description": "Emulated vocal profile extracted from user audio samples.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User-facing name for this voice profile."
+        },
+        "baseVoice": {
+          "type": "string",
+          "enum": ["Puck", "Charon", "Kore", "Fenrir", "Zephyr"],
+          "description": "Closest Gemini TTS base timbre selected by acoustic analysis."
+        },
+        "voiceDesignPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Detailed vocal direction prompt describing timbre, cadence, resonance, and articulation."
+        },
+        "acousticSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Human-readable Spanish summary of the analyzed vocal fingerprint."
+        },
+        "pitchDescriptor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Vocal pitch register description."
+        },
+        "paceDescriptor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Speaking pace and rhythm description."
+        },
+        "timbreDescriptor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Texture and vocal color description."
+        },
+        "energyDescriptor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Baseline vocal projection and energy."
+        },
+        "defaultAccent": {
+          "type": "string",
+          "enum": ["neutro", "mexico", "colombia", "argentina"],
+          "description": "Default Latin American accent preset."
+        },
+        "accentNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Optional user refinement notes for accent or diction."
+        },
+        "sampleCount": {
+          "type": "number",
+          "description": "Number of audio samples analyzed (1 to 10)."
+        },
+        "sampleDurationSec": {
+          "type": "number",
+          "description": "Total duration of analyzed audio samples in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "baseVoice",
+        "voiceDesignPrompt",
+        "acousticSummary",
+        "pitchDescriptor",
+        "paceDescriptor",
+        "timbreDescriptor",
+        "energyDescriptor",
+        "defaultAccent",
+        "accentNotes",
+        "sampleCount",
+        "sampleDurationSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoiceGeneration": {
+      "title": "VoiceGeneration",
+      "description": "Immutable record of a synthesized script and its expressive tags.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced VoiceProfile document ID."
+        },
+        "profileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Snapshot name of the voice profile used."
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["neutro", "mexico", "colombia", "argentina"],
+          "description": "Latin American accent applied to this take."
+        },
+        "accentNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Optional custom accent nuance notes."
+        },
+        "scriptText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Full script including inline [tone] tags."
+        },
+        "tagsUsed": {
+          "type": "array",
+          "description": "Up to 15 unique expressive tags parsed from the script."
+        },
+        "segmentCount": {
+          "type": "number",
+          "description": "Number of parsed speech segments (1 to 50)."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Duration of the generated WAV audio in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of generation."
+        }
+      },
+      "required": [
+        "userId",
+        "profileId",
+        "profileName",
+        "accent",
+        "accentNotes",
+        "scriptText",
+        "tagsUsed",
+        "segmentCount",
+        "durationSec",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Private user account metadata isolated to the authenticated owner."
+    },
+    "/users/{userId}/voiceProfiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/VoiceProfile"
+      },
+      "description": "Saved vocal emulation profiles belonging to a specific user."
+    },
+    "/users/{userId}/generations/{generationId}": {
+      "schema": {
+        "$ref": "#/entities/VoiceGeneration"
+      },
+      "description": "History of synthesized audio takes belonging to a specific user."
+    }
+  }
+}
